@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BBB26 - Chaos Simulator 10.3</title>
+    <style>
+        :root { 
+            --primary: #00a0ff; --secondary: #32d951; --danger: #ff4757; 
+            --dark: #2f3542; --light: #f1f2f6; --gold: #ffa502; 
+            --anjo: #7bed9f; --salvo: #a2d2ff; --imu: #00cec9;
+            --pipoca: #ff9ff3; --camarote: #ff9f43; --veterano: #54a0ff;
+        }
+        
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            background: url('https://img.cdndsgni.com/preview/10884475.jpg') no-repeat center center fixed; 
+            background-size: cover;
+            margin: 0; padding-bottom: 50px; 
+        }
+
+        body::before {
+            content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(241, 242, 246, 0.88); z-index: -1;
+        }
+
+        .page { display: none; padding: 20px; max-width: 1100px; margin: 0 auto; }
+        .page.active { display: block; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); margin-bottom: 20px; }
+        
+        button { padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; color: white; background: var(--primary); }
+        button.sec { background: var(--secondary); }
+        button.alt { background: var(--dark); }
+
+        .cast-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 15px; }
+        .p-card { border: 1px solid #eee; padding: 12px; border-radius: 8px; background: #fafafa; text-align: center; }
+        select { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #ddd; margin-top: 5px; background: white; }
+
+        #console { background: #111; color: #eee; padding: 25px; border-radius: 8px; height: 350px; overflow-y: auto; font-family: 'Consolas', monospace; border-left: 6px solid var(--primary); font-size: 0.95em; line-height: 1.5; }
+        .log-item { border-bottom: 1px solid #222; padding: 10px 0; }
+        
+        .narrative-box { background: #fff; border-left: 5px solid var(--primary); padding: 20px; margin-bottom: 20px; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .alliance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-top: 15px; }
+        .alliance-card { background: white; padding: 15px; border-radius: 8px; border: 1px solid #ddd; border-top: 4px solid var(--primary); }
+        .alliance-card.special { border-top: 4px solid #777; background: #f9f9f9; }
+
+        .votos-lista { background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd; margin-top: 10px; font-size: 0.85em; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+        
+        table { width: 100%; border-collapse: collapse; background: white; font-size: 11px; text-align: center; margin-top: 10px; }
+        th, td { border: 1px solid #eee; padding: 8px; }
+        
+        .name-Pipoca { background-color: var(--pipoca) !important; color: #000; font-weight: bold; }
+        .name-Camarote { background-color: var(--camarote) !important; color: #000; font-weight: bold; }
+        .name-Veterano { background-color: var(--veterano) !important; color: #fff; font-weight: bold; }
+
+        .st-LID { background: #4834d4; color: white; font-weight: bold; }
+        .st-ANJO { background: var(--anjo); color: #000; }
+        .st-IMU { background: var(--imu); color: #000; font-weight: bold; }
+        .st-PAR { background: #ffa502; color: black; }
+        .st-ELIM { background: #ff4757; color: white; font-weight: bold; }
+        .st-DES { background: #000; color: #fff; font-weight: bold; }
+        .st-SALVO { background: var(--salvo); color: #000; }
+        .st-WIN { background: var(--gold); color: #000; font-weight: bold; }
+        .st-FIN { background: #eee; color: #444; }
+    </style>
+</head>
+<body>
+
+    <section id="page-setup" class="page active">
+        <h1>👁️ BBB26 - Cadastro de Elenco</h1>
+        <div class="card">
+            <textarea id="input-cast" style="width:100%; height:120px; border-radius:8px; padding:10px;" placeholder="Sugerir nomes ou cole os seus..."></textarea>
+            <div style="margin-top:10px;">
+                <button onclick="randomizeCast()" class="alt">🎲 Sugerir 20 Nomes</button>
+                <button onclick="goToDetails()" class="sec">Próximo ➔</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="page-details" class="page">
+        <h2>🏷️ Configurar Grupos</h2>
+        <div class="card">
+            <div style="margin-bottom:20px; display:flex; gap:10px;">
+                <button onclick="autoAssign()" class="alt">⚡ Aleatório</button>
+                <button onclick="startSeason()" class="sec">Iniciar! 🚀</button>
+            </div>
+            <div id="cast-details-list" class="cast-grid"></div>
+        </div>
+    </section>
+
+    <section id="page-sim" class="page">
+        <h2 id="week-display">Semana 1</h2>
+        <div class="card" id="config-panel">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px;">
+                <div><label><b>ANJO:</b></label><select id="config-anjo"><option value="imuniza">Imuniza Alguém</option><option value="auto">Autoimune</option></select></div>
+                <div><label><b>BIG FONE:</b></label><select id="config-fone"><option value="nenhum">Nenhum</option><option value="atende">Vai ao Paredão</option><option value="indica">Indica alguém</option></select></div>
+                <div><label><b>DINÂMICA DA CASA:</b></label><select id="config-extra"><option value="1">1 mais votado</option><option value="2">2 mais votados</option></select></div>
+                <div><label><b>CONTRAGOLPE:</b></label><select id="config-contra"><option value="lider">Indicado do Líder puxa</option><option value="casa">Mais votado da Casa puxa</option><option value="bigfone">Emparedado pelo Big Fone puxa</option></select></div>
+            </div>
+            <button id="btn-run" onclick="runWeek()" class="sec" style="width:100%; margin-top:20px;">SIMULAR SEMANA</button>
+        </div>
+
+        <div id="narrative-area"></div>
+        <div id="console"></div>
+        
+        <div id="votos-container" style="display:none; margin-top:10px;">
+            <div class="card">
+                <h4>🧾 Confessionário</h4>
+                <div id="votos-lista" class="votos-lista"></div>
+            </div>
+        </div>
+
+        <div id="summary-area" style="display:none; margin-top:20px;">
+            <div class="card">
+                <h3>🤝 Mapa de Afinidades</h3>
+                <div id="alliance-container" class="alliance-grid"></div>
+            </div>
+            <div id="live-table-container" style="overflow-x: auto;"></div>
+            <button id="btn-next" onclick="prepareNextWeek()" class="alt" style="width:100%; margin-top:15px;">PRÓXIMA SEMANA ➔</button>
+        </div>
+    </section>
+
+    <section id="page-final" class="page">
+        <div class="card" style="text-align:center;">
+            <h1>🏆 VENCEDOR(A)</h1>
+            <h2 id="winner-name" style="font-size: 3.5em; color: var(--gold);"></h2>
+            <div id="final-stats" style="font-size: 1.4em; margin-bottom: 30px;"></div>
+            <div id="final-table-container" style="overflow-x: auto;"></div>
+            <button onclick="location.reload()" class="alt">Reiniciar</button>
+        </div>
+    </section>
+
+    <script>
+        let participants = [];
+        let week = 1;
+        let elimOrder = [];
+        const rooms = ["Lolipop", "Submarino", "Sertão"];
+        const groups = ["Pipoca", "Camarote", "Veterano"];
+
+        const namesBank = ["Lucas Andrade", "Mariana Ferreira", "Rafael Costa", "Juliana Martins", "Bruno Oliveira", "Camila Rocha", "Felipe Almeida", "Beatriz Souza", "Gustavo Ribeiro", "Larissa Carvalho", "Eduardo Gomes", "Renata Barros", "Tiago Nascimento", "Aline Teixeira", "Vinícius Pires", "Patrícia Cardoso", "Daniel Moreira", "Fernanda Batista", "Rodrigo Lopes", "Vanessa Duarte", "Gabriel Silva", "Ana Paula", "Mateus Santos", "Isabella Mendes", "Pedro Henrique", "Amanda Nunes", "Diego Fernandes", "Carla Dias", "Leandro Alves", "Letícia Castro", "Marcelo Moura", "Nathalia Lima", "Henrique Vieira", "Priscila Araújo", "Thiago Freitas", "Carolina Moraes", "Igor Cavalcanti", "Bianca Farias", "Caio Mendes", "Tatiana Nogueira", "Fernando Reis", "Julia Azevedo", "Victor Borges", "Laura Marques", "Guilherme Peixoto", "Alice Monteiro", "Rafael Viana", "Clara Cunha", "Arthur Machado", "Giovanna Assis", "Leonardo Guedes", "Melissa Pires", "Breno Fonseca", "Sophia Diniz", "Vitor Meireles", "Manuela Bentes", "Samuel Correia", "Raquel Pacheco", "Yuri Santana", "Sabrina Tavares", "Cauã Lemos", "Cíntia Macedo", "Alexandre Neves", "Diana Valente", "Otávio Salgado", "Erika Pinheiro", "César Branco", "Lívia Gouveia", "Renan Sales", "Flávia Barros", "Vagner Dantas", "Tainá Medeiros", "Júlio Cortez", "Michele Pimenta", "Davi Muniz", "Kelly Silveira", "Roberto Diniz", "Pamela Gusmão", "Murilo Antunes", "Simone Brito", "Erick Fogaça", "Talita Vilela", "Márcio Bastos", "Elisa Faria", "Fábio Galvão", "Débora Camargo", "Hugo Rezende", "Silvia Toledo", "Denis Barreto", "Lorena Viana", "Alan Novaes", "Joana Rabelo", "Douglas Leite", "Tamires Lins", "Evandro Bittencourt", "Cecília Prado", "Ivan Valadares", "Marcela Godoy", "Wagner Maciel", "Roberta Fiúza"];
+
+        const elimReasons = ["Cancelado(a) no Twitter por falas problemáticas.", "Considerado(a) a maior planta da edição.", "Caiu no paredão errado contra os favoritos.", "Fez um jogo muito sujo e o público não perdoou.", "Fofocou demais e foi pego(a) na mentira.", "Traiu a própria aliança e perdeu o apoio da torcida.", "Muito arrogante e prepotente nas festas.", "Não ajudava na limpeza e causou ranço generalizado.", "Ficou em cima do muro tempo demais.", "Vitimização excessiva, o público cansou.", "Brigou feio por causa de comida na Xepa.", "Foi falso(a) com o(a) favorito(a) do público.", "Jogou mal as provas e não rendeu entretenimento.", "Teve atitudes tóxicas que pegaram mal.", "Incoerência pura: cobrava dos outros o que fazia.", "Chorava por qualquer coisa, esgotando a paciência.", "Criou um personagem forçado que não se sustentou.", "Voltou soberbo(a) do último paredão.", "Foi pego(a) combinando voto de forma burra.", "Só dormia o dia inteiro, não gerou VT.", "Ofuscado(a) por personalidades mais fortes.", "Jogo externo fraco e equipe de ADMs inativa.", "Ameaçou apertar o botão várias vezes.", "Fez panelinha e excluiu o resto da casa.", "Brigou com a pessoa errada na hora errada.", "Grosseria desnecessária no Jogo da Discórdia.", "Escondeu comida e causou punição gravíssima.", "Achou que era protagonista, mas era o vilão.", "O público não foi com a cara desde o início.", "Casal por VT visivelmente artificial."];
+
+        const kickReasons = ["Acertou um chinelo no rosto de um colega durante uma discussão.", "Empurrou um participante na beira da piscina com agressividade.", "Deu um tapa na mão de um colega para tirar um objeto.", "Infringiu uma regra contratual grave e confidencial.", "Excedeu os limites físicos durante uma brincadeira de 'mão boba'.", "Destruiu parte do cenário da casa em um surto de raiva.", "Fez ameaças físicas diretas que comprometeram a segurança.", "Tentou agredir a produção durante um atendimento médico.", "Entrou em vias de fato após a festa de quarta-feira.", "Cometeu um ato de intolerância religiosa/racial explícito."];
+
+        const quitReasons = ["Não suportou a saudade da família e dos filhos.", "Entrou em crise de pânico após o Jogo da Discórdia.", "Apertou o botão por medo de ser rejeitado(a) no Paredão.", "Sentiu que sua saúde mental estava no limite absoluto.", "Percebeu que o clima da casa estava tóxico demais para seus valores.", "Teve uma premonição negativa e decidiu sair imediatamente.", "Ficou isolado(a) por todos os grupos e se sentiu humilhado(a).", "Brigou com o melhor amigo dentro da casa e perdeu o chão.", "Não aguentou a restrição alimentar severa da Xepa.", "Simplesmente disse: 'Já deu pra mim' e cruzou o confessionário."];
+
+        function randomizeCast() {
+            let shuffled = [...namesBank].sort(() => 0.5 - Math.random());
+            document.getElementById('input-cast').value = shuffled.slice(0, 20).join(", ");
+        }
+
+        function goToDetails() {
+            let n = document.getElementById('input-cast').value.split(',').map(x => x.trim()).filter(x => x);
+            participants = n.map((name, i) => ({ id: i, name: name, room: rooms[0], group: groups[0], active: true, history: [], solo: false, emCimaDoMuro: false }));
+            renderDetails();
+            document.getElementById('page-setup').classList.remove('active');
+            document.getElementById('page-details').classList.add('active');
+        }
+
+        function renderDetails() {
+            const div = document.getElementById('cast-details-list');
+            div.innerHTML = "";
+            participants.forEach((p, i) => {
+                div.innerHTML += `<div class="p-card"><strong>${p.name}</strong><br>
+                    <select onchange="participants[${i}].group=this.value">${groups.map(g => `<option value="${g}" ${p.group===g?'selected':''}>${g}</option>`).join('')}</select>
+                    <select onchange="participants[${i}].room=this.value">${rooms.map(r => `<option value="${r}" ${p.room===r?'selected':''}>${r}</option>`).join('')}</select></div>`;
+            });
+        }
+
+        function autoAssign() {
+            participants.forEach(p => {
+                p.group = groups[Math.floor(Math.random() * groups.length)];
+                p.room = rooms[Math.floor(Math.random() * rooms.length)];
+            });
+            renderDetails();
+        }
+
+        function startSeason() {
+            document.getElementById('page-details').classList.remove('active');
+            document.getElementById('page-sim').classList.add('active');
+        }
+
+        function runWeek() {
+            let actives = participants.filter(p => p.active);
+            if(actives.length === 3) return handleFinals(actives);
+
+            document.getElementById('console').innerHTML = "";
+            document.getElementById('votos-container').style.display = "block";
+            
+            if(Math.random() < 0.22 && actives.length > 5) {
+                let azarado = actives[Math.floor(Math.random()*actives.length)];
+                let isExpulsao = Math.random() > 0.5;
+                let motivo = isExpulsao ? kickReasons[Math.floor(Math.random()*kickReasons.length)] : quitReasons[Math.floor(Math.random()*quitReasons.length)];
+                addLog(`🚨 URGENTE: ${azarado.name} ${isExpulsao ? 'FOI EXPULSO(A)!' : 'DESISTIU DO PROGRAMA!'}`, "danger");
+                addLog(`⚠️ MOTIVO: ${motivo}`, "info");
+                azarado.active = false;
+                while(azarado.history.length < week - 1) azarado.history.push("-");
+                azarado.history.push("DES");
+                elimOrder.push(azarado);
+                actives = participants.filter(p => p.active);
+            }
+
+            let news = "";
+            actives.forEach(p => {
+                let r = Math.random();
+                if (r < 0.15) {
+                    if (r < 0.05) { p.room = rooms.filter(x => x !== p.room)[Math.floor(Math.random()*2)]; news += `🔄 **${p.name}** mudou para o Quarto ${p.room}. `; }
+                    else if (r < 0.10) { p.solo = !p.solo; p.emCimaDoMuro = false; news += p.solo ? `🧘 **${p.name}** agora joga solo. ` : `🤝 **${p.name}** voltou ao grupo. `; }
+                    else { p.emCimaDoMuro = true; news += `🪜 **${p.name}** está no muro. `; }
+                }
+            });
+            document.getElementById('narrative-area').innerHTML = `<div class="narrative-box"><h3>📝 Semana ${week}</h3><p>${news || "A casa segue em clima de tensão."}</p></div>`;
+
+            let indicados = []; let salvos = [];
+            let lider = actives[Math.floor(Math.random()*actives.length)];
+            addLog(`👑 LÍDER: ${lider.name}`, "info");
+
+            if(actives.length === 4) {
+                addLog(`🔥 RETA FINAL: O Líder está imune e na final. Os outros 3 estão no Paredão!`);
+                let paredaoFinal = actives.filter(p => p !== lider);
+                processElim(paredaoFinal, lider, null, [], null, false);
+                return;
+            }
+
+            let isAuto = document.getElementById('config-anjo').value === 'auto';
+            let anjo = actives.filter(p => p !== lider)[Math.floor(Math.random()*(actives.length-1))];
+            let elegiveisAnjo = actives.filter(p => p !== anjo && p !== lider);
+            let alvoAnjo = isAuto ? anjo : elegiveisAnjo[Math.floor(Math.random()*elegiveisAnjo.length)];
+            addLog(`👼 ANJO: ${anjo.name} (${isAuto ? 'Autoimune' : 'Imunizou ' + alvoAnjo.name})`);
+
+            let elegiveis = actives.filter(p => p !== lider && p !== alvoAnjo);
+
+            let cfgFone = document.getElementById('config-fone').value;
+            let indBF = null;
+            if(cfgFone !== 'nenhum') {
+                indBF = elegiveis[Math.floor(Math.random()*elegiveis.length)];
+                indicados.push(indBF);
+                addLog(`📞 BIG FONE: ${indBF.name} foi emparedado pela dinâmica.`, "danger");
+            }
+
+            let elegiveisLider = elegiveis.filter(p => !indicados.includes(p));
+            let indLid = elegiveisLider[Math.floor(Math.random()*elegiveisLider.length)] || elegiveis[0];
+            indicados.push(indLid);
+            addLog(`📍 INDICAÇÃO: ${lider.name} mandou ${indLid.name}.`);
+
+            let votos = {}; let html = "";
+            actives.forEach(p => {
+                let alvosValidos = elegiveis.filter(o => o !== p && o !== indLid);
+                let alvo = alvosValidos[Math.floor(Math.random()*alvosValidos.length)] || elegiveis[0];
+                votos[alvo.name] = (votos[alvo.name] || 0) + 1;
+                html += `<div>${p.name} -> <b>${alvo.name}</b></div>`;
+            });
+            document.getElementById('votos-lista').innerHTML = html;
+            let sortedV = Object.keys(votos).sort((a,b) => votos[b]-votos[a]);
+            
+            let pCasa1 = participants.find(x => x.name === sortedV[0]);
+            indicados.push(pCasa1);
+            addLog(`🗳️ CASA: ${pCasa1.name} foi o mais votado com ${votos[pCasa1.name]} votos.`);
+
+            if(document.getElementById('config-extra').value === '2' || cfgFone === 'nenhum') {
+                let pCasa2 = participants.find(x => x.name === sortedV[1]);
+                if(pCasa2 && !indicados.includes(pCasa2)) { 
+                    indicados.push(pCasa2); 
+                    addLog(`🗳️ EXTRA: ${pCasa2.name} também vai ao Paredão (2º mais votado com ${votos[pCasa2.name]} votos).`); 
+                }
+            }
+
+            let cfgC = document.getElementById('config-contra').value;
+            let puxador = (cfgC === 'lider') ? indLid : (cfgC === 'bigfone' ? indBF : pCasa1);
+            let elegiveisContra = elegiveis.filter(p => !indicados.includes(p));
+            let vitimaC = elegiveisContra[Math.floor(Math.random()*elegiveisContra.length)];
+            if(vitimaC) { indicados.push(vitimaC); addLog(`🔄 CONTRAGOLPE: ${puxador.name} puxou ${vitimaC.name}.`); }
+
+            if(indicados.length > 3) {
+                let joga = indicados.filter(p => p !== indLid);
+                let win = joga[Math.floor(Math.random()*joga.length)];
+                salvos.push(win); addLog(`🍀 BATE E VOLTA: ${win.name} se salvou!`);
+            }
+
+            let paredaoFinal = indicados.filter(p => !salvos.includes(p));
+            processElim(paredaoFinal, lider, anjo, salvos, alvoAnjo, isAuto);
+        }
+
+        function processElim(finais, lider, anjo, salvos, alvoAnjo, isAuto) {
+            let s = [Math.random()*20+50, Math.random()*25, 100]; s[2] = 100 - s[0] - s[1];
+            let res = finais.map((p, i) => ({ name: p.name, pct: Math.abs(s[i]).toFixed(2) })).sort((a,b) => b.pct - a.pct);
+            let elim = participants.find(p => p.name === res[0].name);
+            res.forEach(r => addLog(`📊 ${r.name}: ${r.pct}%`, r.name === elim.name ? "danger" : "normal"));
+            addLog(`🛑 ELIMINAÇÃO: ${elimReasons[Math.floor(Math.random()*elimReasons.length)]}`, "info");
+
+            participants.forEach(p => {
+                if(!p.active) while(p.history.length < week) p.history.push("-");
+                else {
+                    if(p === elim) p.history.push("ELIM");
+                    else if(p === lider) p.history.push("LID");
+                    else if(p === alvoAnjo) p.history.push("IMU");
+                    else if(p === anjo && !isAuto) p.history.push("ANJO"); 
+                    else if(salvos.includes(p)) p.history.push("SALVO");
+                    else if(finais.includes(p)) p.history.push("PAR");
+                    else p.history.push("SAFE");
+                }
+            });
+            elim.active = false; elimOrder.push(elim); showSummary();
+        }
+
+        function showSummary() {
+            document.getElementById('summary-area').style.display = "block";
+            const container = document.getElementById('alliance-container');
+            container.innerHTML = "";
+            
+            // Grupos dos Quartos (Quem não é solo nem muro)
+            rooms.forEach(r => {
+                let m = participants.filter(p => p.active && p.room === r && !p.solo && !p.emCimaDoMuro);
+                if(m.length > 0) container.innerHTML += `<div class="alliance-card"><b>Quarto ${r}:</b> ${m.map(x => x.name).join(", ")}</div>`;
+            });
+
+            // Jogando Solo
+            let solos = participants.filter(p => p.active && p.solo);
+            if(solos.length > 0) container.innerHTML += `<div class="alliance-card special"><b>🧘 Jogando Solo:</b> ${solos.map(x => x.name).join(", ")}</div>`;
+
+            // No Muro
+            let muros = participants.filter(p => p.active && p.emCimaDoMuro);
+            if(muros.length > 0) container.innerHTML += `<div class="alliance-card special"><b>🪜 No Muro:</b> ${muros.map(x => x.name).join(", ")}</div>`;
+
+            renderTable('live-table-container');
+        }
+
+        function handleFinals(actives) {
+            document.getElementById('page-sim').classList.remove('active');
+            document.getElementById('page-final').classList.add('active');
+            let v = [Math.random()*30+55, Math.random()*15, 0]; v[2] = 100 - v[0] - v[1]; v.sort((a,b) => b-a);
+            let podium = actives.map((p, i) => ({ name: p.name, pct: v[i].toFixed(2) }));
+            document.getElementById('winner-name').innerText = podium[0].name;
+            podium.forEach((r, i) => {
+                document.getElementById('final-stats').innerHTML += `<div><b>${i+1}º:</b> ${r.name} (${r.pct}%)</div>`;
+                participants.find(x => x.name === r.name).history.push(i === 0 ? "WIN" : "FIN");
+            });
+            renderTable('final-table-container');
+        }
+
+        function prepareNextWeek() {
+            week++; document.getElementById('week-display').innerText = "Semana " + week;
+            document.getElementById('summary-area').style.display = "none";
+            document.getElementById('votos-container').style.display = "none";
+            if(participants.filter(p => p.active).length <= 4) document.getElementById('config-panel').style.display = "none";
+        }
+
+        function renderTable(id) {
+            let sorted = [...participants.filter(p => p.active), ...[...elimOrder].reverse()];
+            let h = `<table><tr><th>Participante</th>`;
+            for(let i=1; i<=week; i++) h += `<th>S${i}</th>`;
+            h += `</tr>`;
+            sorted.forEach(p => {
+                h += `<tr><td class="name-${p.group}">${p.name}</td>`;
+                p.history.forEach(s => h += `<td class="st-${s}">${s}</td>`);
+                h += `</tr>`;
+            });
+            document.getElementById(id).innerHTML = h + "</table>";
+        }
+
+        function addLog(msg, type) {
+            const c = document.getElementById('console');
+            let color = type === 'danger' ? '#ff4757' : (type === 'info' ? '#00a0ff' : '#eee');
+            c.innerHTML += `<div class="log-item" style="color:${color}">${msg}</div>`;
+            c.scrollTop = c.scrollHeight;
+        }
+    </script>
+</body>
+</html>
